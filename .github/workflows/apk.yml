@@ -10,7 +10,7 @@ name: APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, wifi-v0.6]
     tags: ['v*']
     paths-ignore: ['site/**', '**/*.md', '.github/workflows/site.yml', '.github/workflows/issues.yml', '.github/workflows/pr-review.yml', '.github/workflows/docker.yml', '.github/ISSUE_TEMPLATE/**', '.github/scripts/**', '.github/prompts/**']
   pull_request:
@@ -157,8 +157,8 @@ jobs:
           scripts/build-apk.sh | tee build/apk.log
           # Every part is in it: build-apk.sh only warns about a missing one.
           if grep '^build-apk.sh: no' build/apk.log; then exit 1; fi
-          NAME=iDroid-${GITHUB_REF_NAME//\//-}
-          [[ "$GITHUB_REF" == refs/tags/* ]] || NAME=iDroid-$(git rev-parse --short HEAD)
+          NAME=WaveGuest-${GITHUB_REF_NAME//\//-}
+          [[ "$GITHUB_REF" == refs/tags/* ]] || NAME=WaveGuest-$(git rev-parse --short HEAD)
           mkdir -p out && cp build/apk/idroid.apk "out/$NAME.apk"
           (cd out && shasum -a 256 "$NAME.apk" | tee "$NAME.apk.sha256")
           echo "NAME=$NAME" >> "$GITHUB_ENV"
@@ -189,6 +189,6 @@ jobs:
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" out/*.apk --clobber
           else
-            gh release create "$TAG" out/*.apk --title "iDroid ${TAG#v}" --latest --generate-notes \
+            gh release create "$TAG" out/*.apk --title "WaveGuest ${TAG#v}" --latest --generate-notes \
               --verify-tag
           fi

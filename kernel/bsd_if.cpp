@@ -18,6 +18,7 @@
 
 #include "darwin.h"
 #include "path.h"
+#include "wifi.h"
 #include "proc.h"
 #include "trap.h"
 
@@ -426,6 +427,7 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
     *out = interface_list(arg);
     return true;
   }
+  if (wifi::enabled() && wifi::handle_ioctl(fd, cmd, arg, out)) return true;
   // A single ifreq (or the same name prefix in the larger requests).
   char name[17] = {};
   if (!copy_in(name, arg, 16)) { *out = Sys::fail(d::EFAULT_); return true; }
@@ -489,12 +491,12 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
     case 0xc02069d9u: return answer(uint64_t{1});  // SIOCGIFGENERATIONID
     case 0xc02069a0u: return answer(uint32_t{0});  // SIOCGIFEXPENSIVE
     case 0xc020699fu: {  // SIOCGIFTYPE: IFT, family, subfamily (ANY)
-      uint32_t kind[] = {lo ? 24u : 6u, lo ? 1u : 2u, 0};
+      uint32_t kind[] = {lo ? 24u : 6u, lo ? 1u : 2u, !lo && wifi::enabled() ? 3u : 0u};
       return answer(kind);
     }
     // The functional classification is the one Network.framework already gets
     // from NECP COPY_INTERFACE. It is independent of the Ethernet medium.
-    case 0xc02069adu: return answer(lo ? 1u : 3u);  // SIOCGIFFUNCTIONALTYPE
+    case 0xc02069adu: return answer(lo ? 1u : wifi::functional_type());  // SIOCGIFFUNCTIONALTYPE
     case 0xc02c6938u:  // SIOCGIFMEDIA
     case 0xc02c6948u: {  // SIOCGIFXMEDIA
       if (lo) { *out = Sys::fail(d::ENXIO_); return true; }
@@ -504,12 +506,12 @@ bool net_ioctl(int fd, uint32_t cmd, uint64_t arg, Sys* out) {
         *out = Sys::fail(d::EFAULT_);
         return true;
       }
-      constexpr int32_t media = 0x20;  // IFM_ETHER | IFM_AUTO
+      const int32_t media = wifi::enabled() ? 0x80 : 0x20;  // IFM_IEEE80211 or IFM_ETHER
       if (count > 0 && list && !copy_out(list, &media, sizeof media)) {
         *out = Sys::fail(d::EFAULT_);
         return true;
       }
-      bool up = net_if_info().addr != 0;
+      bool up = wifi::enabled() ? wifi::associated() : net_if_info().addr != 0;
       int32_t result[] = {media, 0, up ? 3 : 1, up ? media : 0, 1};
       return answer(result);
     }

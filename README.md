@@ -1,3 +1,25 @@
+# WaveGuest
+
+**Wi-Fi for the iPhone guest on Android.** This independent fork of [iDroid](https://github.com/tiann/iDroid) mirrors Android's active Wi-Fi connection through the guest's `en0` interface. Guest traffic follows Android's default network, which can include a VPN or mobile data. Choose the access point on Android. The guest cannot change the host radio or join other access points.
+
+## Настройка на Android
+
+1. Подключи телефон к Wi-Fi. При первом запуске WaveGuest выбери **iPhone 14**. У приложения отдельное хранилище. Для установки можно выбрать совместимый файл IPSW.
+2. Если нужно настоящее имя сети, включи геолокацию Android. Удерживай значок WaveGuest, выбери **Settings → Wi-Fi network name in iOS** и разреши точное местоположение. Без разрешения используется имя **Android Wi-Fi**.
+3. Открой в Safari сайт https://example.com и проверь раздел Wi-Fi в настройках iOS. Для проверки переключения отключи на Android мобильные данные, затем отключи и снова включи Wi-Fi.
+
+## Source and verification
+
+The [wifi-v0.6 branch](https://github.com/userlonger355/WaveGuest/tree/wifi-v0.6) contains the 0.6.2 Wi-Fi test build sources, based on v0.6 with networking fixes from upstream. The main branch includes additional upstream development. The example download in the original documentation below is for upstream iDroid.
+
+The test APK uses Android SDK 36, NDK r29 and a local test signing key. It rebuilds the Android resources, Java classes, display JNI and ikernel. Guest assets and unchanged native libraries come from the original v0.6 APK (SHA-256 `a4b7cf4301c6d88008ebff44141356c4bcd71308b04e8a9189c143a6d7a6f31c`). For a full source build see [building](docs/building.md) and [the Android workflow](.github/workflows/apk.yml).
+
+Run `scripts/test-host.sh build` and execute `build/host/wifitest`, `build/host/iokittest` and `build/host/socktest` on ARM64. These tests cover the Android report format, association changes, IOKit service discovery and NECP path updates. Safari, individual apps, the Wi-Fi settings pane and the status bar icon still require validation on a phone running the guest.
+
+The Wi-Fi bridge adapts [LemonFan-maker's work](https://github.com/tiann/iDroid/pull/235). DNS fallback adapts [#1051](https://github.com/tiann/iDroid/pull/1051) and [#1052](https://github.com/tiann/iDroid/pull/1052). The stable branch also incorporates upstream [#1122](https://github.com/tiann/iDroid/pull/1122), [#961](https://github.com/tiann/iDroid/pull/961), [#1134](https://github.com/tiann/iDroid/pull/1134) and [#1139](https://github.com/tiann/iDroid/pull/1139).
+
+## Original project documentation
+
 <p align="center">
   <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
 </p>
@@ -11,7 +33,7 @@
 
 <p align="center">
   <a href="https://idroid.run/">Website</a> ·
-  <a href="https://github.com/tiann/iDroid/releases/latest">Download APK</a> ·
+  <a href="https://github.com/tiann/iDroid/releases/latest">Download upstream iDroid</a> ·
   <a href="https://youtube.com/shorts/Af5EwiU-crM">Demo Video</a> ·
   <a href="KNOWN-ISSUES.md">Known Issues</a> ·
   <a href="https://github.com/tiann/iDroid/discussions">Discussions</a>

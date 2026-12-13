@@ -30,6 +30,16 @@
 #include "../../kernel/trap.h"
 #include "../../kernel/vm.h"
 
+#include "../../kernel/wifi.h"
+
+namespace idroid::wifi {
+static uint32_t transport = 3;
+bool enabled() { return false; }
+uint32_t functional_type() { return transport; }
+int open_kev_socket() { return -1; }
+void on_fd_closed(int) {}
+}  // namespace idroid::wifi
+
 static std::string test_root = "/";
 static bool route_up;
 static int route_source = -1;
@@ -190,6 +200,26 @@ static void necp_monitor() {
   check("NECP all clients get the new route", consume(first, true) && readable(first) &&
         consume(first, true) && consume(second, true) && !readable(first) && !readable(second));
   check("NECP same route stays quiet", publish_route(true) && !readable(first) && !readable(second));
+  auto interface_is = [first](uint32_t type) {
+    uint32_t index = 4;
+    memcpy(gmem + kPeer, &index, 4);
+    auto answer = call(B_necp_client_action, {uint64_t(first), 9, G(kPeer), 4, G(2048), 48});
+    // Darwin necp_interface_details starts with a 24-byte interface name.
+    uint32_t fields[6]{};
+    memcpy(fields, gmem + 2048 + 24, sizeof fields);
+    return !answer.err && !memcmp(gmem + 2048, "en0", 4) &&
+           fields[0] == index && fields[2] == type && fields[5] == 1500;
+  };
+  check("NECP en0 is Wi-Fi at the Darwin offsets", interface_is(3));
+  auto handover = [&](uint32_t type) {
+    wifi::transport = type;
+    trap::necp_route_tick();
+    return readable(first) && readable(second) && interface_is(type) &&
+           consume(first, true) && consume(first, true) && consume(second, true) &&
+           !readable(first) && !readable(second);
+  };
+  check("NECP notifies Wi-Fi loss with IPv4 still up", handover(0));
+  check("NECP notifies return to Wi-Fi with IPv4 still up", handover(3));
   int alias = dup(first);
   if (alias >= 0) trap::necp_duplicated(first, alias);
   // No rename: the panel has stopped with an old network-v4 file in place.

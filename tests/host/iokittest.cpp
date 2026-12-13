@@ -31,6 +31,12 @@
 // The rest of the kernel is not part of this unit: the host hooks iokit.cpp links against
 // are stubbed here; the shared arena and its lock are the real ones (kernel/shm.cpp), and
 // so is path resolution (kernel/path.cpp), which finds the registry.
+#include "../../kernel/wifi.h"
+
+namespace idroid::wifi {
+bool enabled() { return true; }
+}  // namespace idroid::wifi
+
 namespace idroid {
 
 int create_host_thread(pthread_t*, const pthread_attr_t*, void* (*)(void*), void*) { return 0; }
@@ -231,8 +237,8 @@ int main() {
   }
   snprintf(file, sizeof file, "%s/registry.bin", dir);
 
-  // A registry of two entries: the root and one service with a number, a bool, a string
-  // and data property.
+  // The chosen service exercises property types. The platform and device tree
+  // are the two anchor points the kernel uses to publish the bridged radio.
   Val service = Val::dictOf({
       {"name", Val("chosen")},
       {"class", Val("TestService")},
@@ -248,6 +254,13 @@ int main() {
       })},
       {"children", Val::arrOf({})},
   });
+  auto anchor = [](const char* name, const char* cls, int planes, int id) {
+    return Val::dictOf({
+        {"name", Val(name)}, {"class", Val(cls)}, {"chain", Val::arrOf({Val(cls)})},
+        {"id", Val(id)}, {"planes", Val(planes)}, {"props", Val::dictOf({})},
+        {"children", Val::arrOf({})},
+    });
+  };
   Val rootVal = Val::dictOf({
       {"name", Val("Root")},
       {"class", Val("IORegistryEntry")},
@@ -255,7 +268,8 @@ int main() {
       {"id", Val(1)},
       {"planes", Val(3)},
       {"props", Val::dictOf({})},
-      {"children", Val::arrOf({service})},
+      {"children", Val::arrOf({service, anchor("board", "AppleARMPE", 1, 3),
+                               anchor("device-tree", "IOPlatformDevice", 2, 4)})},
   });
   std::string registry = std::string("\xd3\x00\x00\x00", 4);
   encode(rootVal, true, registry);
@@ -299,6 +313,32 @@ int main() {
   putCStr(text, "Text");
   put32(text, 2);
   expect("get_property_bytes short buffer", ask(2812, 1, text), kIOReturnIPCError);
+
+  std::string wlan;
+  putCStr(wlan, "wlan");
+  expect("guest finds wlan in device tree", ask(2887, 0, wlan, &payload, mig::Kobj::kIoMain) == 0 &&
+         payload.size() >= 4 && u32At(payload, 0) == 1, true);
+  auto lookup = [](const char* cls) -> uint32_t {
+    std::string query, xml = std::string("<dict><key>IOProviderClass</key><string>") + cls + "</string></dict>";
+    putCStr(query, xml.c_str());
+    mig::Request rq{};
+    rq.id = 2873;  // io_service_get_matching_service
+    rq.data = reinterpret_cast<const uint8_t*>(query.data());
+    rq.data_size = static_cast<uint32_t>(query.size());
+    mig::ReplySpec out;
+    if (!iokit::serve(mig::Kobj::kIoMain, rq, out) || out.ret || out.ports.size() != 1) return 0;
+    return out.ports.front();
+  };
+  uint32_t iface = lookup("IO80211Interface");
+  expect("Wi-Fi controller registered", lookup("IO80211Controller") != 0, true);
+  expect("network and Wi-Fi clients see the same interface", iface != 0 && lookup("IONetworkInterface") == iface, true);
+  uint64_t node = 0;
+  std::string bsd;
+  putCStr(bsd, "BSD Name");
+  put32(bsd, 16);
+  expect("Wi-Fi BSD name is en0", ipc::kobject_of(iface, &node) == mig::Kobj::kIoObject &&
+         !ask(2812, node, bsd, &payload) && payload.size() >= 8 && u32At(payload, 0) == 4 &&
+         payload.substr(4, 4) == std::string("en0\0", 4), true);
 
   std::string rm = std::string("rm -rf ") + root;
   system(rm.c_str());

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-package dev.idroid.panel;
+package dev.waveguest.panel;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
