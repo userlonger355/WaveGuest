@@ -1,0 +1,5 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="panel_brightness">Яркость WaveGuest</string>
+    <string name="panel_brightness_follow">Как в настройках Android</string>
+</resources>

@@ -20,6 +20,10 @@ import android.window.OnBackInvokedDispatcher;
  * is no side button (iOS is set not to lock: tools/fwprep/data.go).
  */
 public final class MainActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Languages.wrap(base));
+    }
+
     /** Wait before re-hiding unexpectedly visible bars so transient swipe peeks are not fought. */
     private static final long IMMERSIVE_REHIDE_DELAY_MS = 2000;
 
@@ -110,6 +114,12 @@ public final class MainActivity extends Activity {
         if (savedInstanceState == null) Installer.handle(this, getIntent());  // IPA files (InstallActivity)
         if (device == Device.PHONE) quickActions = new GuestQuickActions(this);
         if (savedInstanceState == null) handleQuickActions(getIntent());
+        if (savedInstanceState == null && InstallActivity.PICK.equals(getIntent().getAction())) {
+            getIntent().setAction(null);
+            panel.post(() -> {
+                if (!isFinishing() && !isDestroyed()) InstallActivity.pick(this);
+            });
+        }
         UpdateCheck.onLaunch(this);  // a newer release on GitHub: offered in a dialog
     }
 
@@ -119,6 +129,11 @@ public final class MainActivity extends Activity {
         if (hasWindowFocus()) GuestClipboard.onPanelFocus(this);
         Installer.handle(this, intent);
         handleQuickActions(intent);
+    }
+
+    @Override protected void onActivityResult(int request, int result, android.content.Intent data) {
+        super.onActivityResult(request, result, data);
+        InstallActivity.picked(this, request, result, data);
     }
 
     private void handleQuickActions(android.content.Intent intent) {
@@ -432,7 +447,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onStart() {
         super.onStart();
-        final android.content.Context app = getApplicationContext();
+        final android.content.Context app = Languages.wrap(getApplicationContext());
         final PanelLink startLink = link;
         final AudioLink startSound = new AudioLink();
         sound = startSound;

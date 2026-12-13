@@ -18,9 +18,19 @@ import java.util.Locale;
  * iOS if it is not running) and has it installed (Installer). Nothing of its own shows.
  */
 public final class InstallActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Languages.wrap(base));
+    }
+
+    static final String PICK = "dev.waveguest.panel.PICK_IPA";
     private static final int PICK_IPA = 0x4950;
 
     static void pick(Activity source) {
+        if (!Device.current(source).ios() || Setup.needed(source)) {
+            Toast.makeText(source, Device.current(source).ios() ? R.string.ipa_no_ios : R.string.ipa_phone_only,
+                    Toast.LENGTH_LONG).show();
+            return;
+        }
         // Providers disagree on the MIME type of an IPA. Check the name and contents as for shared files.
         Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT)
                 .addCategory(Intent.CATEGORY_OPENABLE)
@@ -77,6 +87,7 @@ public final class InstallActivity extends Activity {
         }
         ClipData clip = null;
         for (Uri u : files(getIntent())) {
+            if (u == null || !"content".equals(u.getScheme())) continue;
             String name = Installer.displayName(this, u);
             // A provider that does not say the name: the contents decide (Installer).
             if (name != null && !name.toLowerCase(Locale.ROOT).endsWith(".ipa")) {

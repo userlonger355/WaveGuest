@@ -1,0 +1,20 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="nav_wifi">Настройки Wi-Fi</string>
+    <string name="nav_location">Настройки геолокации</string>
+    <string name="nav_switch">Сменить систему</string>
+    <string name="nav_restart">Удерживайте для перезапуска iOS</string>
+    <string name="nav_unavailable">Действие недоступно</string>
+    <string name="nav_control">Пункт управления</string>
+    <string name="nav_offline">Нет сети</string>
+    <string name="nav_mobile">Мобильная сеть</string>
+    <string name="nav_ethernet">Ethernet</string>
+    <string name="nav_network">Сеть</string>
+    <string name="nav_online">Есть интернет</string>
+    <string name="nav_limited">Интернет не проверен</string>
+    <string name="nav_enable_assist">Включить AssistiveTouch в iOS</string>
+    <string name="nav_control_hint">Нажмите для открытия Пункта управления, удерживайте для Центра уведомлений</string>
+    <string name="nav_title">Быстрые действия</string>
+    <string name="nav_detail">AssistiveTouch, Wi-Fi, геолокация и управление системой</string>
+    <string name="nav_confirm_restart">Перезапустить текущую систему iOS?</string>
+</resources>

@@ -215,4 +215,5 @@
     <string name="wifi_name">Wi-Fi network name in iOS</string>
     <string name="wifi_name_off">Allow precise location to show the network name. Wi-Fi also works without this permission.</string>
     <string name="wifi_name_on">Allowed. Android can share the network name while Location is on.</string>
+    <string name="ipa_storage_full">Storage filled up while unpacking the IPA. Free space and try again.</string>
 </resources>

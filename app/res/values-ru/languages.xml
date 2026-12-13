@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lang_app">Язык WaveGuest</string>
+    <string name="lang_guest">Язык %1$s</string>
+    <string name="lang_system">Как в Android</string>
+    <string name="lang_original">Как в гостевой системе</string>
+    <string name="lang_next_boot">Язык изменится при следующем запуске гостевой системы. Полностью закройте WaveGuest и откройте снова.</string>
+    <string name="lang_error">Не удалось применить язык гостевой системы. Прежние настройки сохранены.</string>
+    <string name="ipa_section">Приложения для %1$s</string>
+    <string name="ipa_setup">Запустить iOS и выбрать IPA</string>
+    <string name="ipa_hint">Можно выбрать несколько незашифрованных файлов .ipa. Для установки в любое время удерживайте значок WaveGuest и выберите «Установить IPA».</string>
+    <string name="ipa_encrypted">Приложение зашифровано App Store. Выберите незашифрованный IPA.</string>
+    <string name="ipa_arch">В приложении нет исполняемого файла для ARM64.</string>
+    <string name="memory_unit">\u00a0ГБ</string>
+</resources>

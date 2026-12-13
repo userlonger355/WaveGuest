@@ -1,0 +1,9 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="phone_display">Экран</string>
+    <string name="display_next_boot">Изменения вступят в силу при следующем запуске iPhone.</string>
+    <string name="phone_zoom">Масштаб интерфейса</string>
+    <string name="phone_quality">Качество графики</string>
+    <string name="phone_points">Ширина %1$d пт. Чем меньше значение, тем крупнее интерфейс.</string>
+    <string name="phone_next_boot">Сохранено. Остановите WaveGuest в настройках Android и откройте снова. По умолчанию ширина составляет 390 пт при масштабе 3×.</string>
+</resources>

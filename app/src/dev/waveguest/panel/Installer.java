@@ -6,11 +6,11 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.AssetFileDescriptor;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Handler;
 import android.os.Looper;
-import android.os.StatFs;
 import android.provider.OpenableColumns;
 import android.system.ErrnoException;
 import android.system.Os;
@@ -21,15 +21,11 @@ import android.widget.Toast;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileDescriptor;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
@@ -71,7 +67,7 @@ final class Installer {
     /** Serialize extraction and cleanup on the same worker, even for multi-file shares. */
     static void handle(Activity activity, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;
-        Context app = activity.getApplicationContext();
+        Context app = Languages.wrap(activity.getApplicationContext());
         // 固定选择时的系统目录。排队期间切换设备不会把安装包投递给另一个系统。
         Device device = Device.current(app);
         if (!device.ios()) return;
@@ -85,7 +81,7 @@ final class Installer {
                 Map<InstallJobs.Job, Uri> queue = new LinkedHashMap<>();
                 for (int i = 0; i < clip.getItemCount(); i++) {
                     Uri u = clip.getItemAt(i).getUri();
-                    if (u == null) continue;
+                    if (u == null || !"content".equals(u.getScheme())) continue;
                     String name = displayName(app, u);
                     InstallJobs.Job j = new InstallJobs.Job(InstallJobs.newId(),
                             name != null ? name : String.valueOf(u.getLastPathSegment()));
@@ -120,27 +116,25 @@ final class Installer {
         String failure = null;
         try {
             if (!inbox.isDirectory() && !inbox.mkdirs()) throw new IOException("Cannot create inbox");
-            long size = size(c, uri), free = new StatFs(inbox.getPath()).getAvailableBytes();
-            if (size > free / 2) {
-                failure = c.getString(R.string.ipa_no_space,
-                        Setup.bytes(size > Long.MAX_VALUE / 2 ? Long.MAX_VALUE : size * 2), Setup.bytes(free));
+            store.save(job, "unpacking", "");
+            if (!part.mkdir()) throw new IOException("Cannot create staging directory");
+            staging = part;
+            int found = unpack(c, uri, part, store, job);
+            if (found != 0) {
+                failure = c.getString(found < 0 ? R.string.ipa_not_zip : R.string.ipa_no_payload, job.name);
             } else {
-                store.save(job, "unpacking", "");
-                if (!part.mkdir()) throw new IOException("Cannot create staging directory");
-                staging = part;
-                int found = unpack(c, uri, part, store, job);
-                if (found != 0) {
-                    failure = c.getString(found < 0 ? R.string.ipa_not_zip : R.string.ipa_no_payload, job.name);
-                } else {
-                    // 先记录等待状态再发布完整目录，避免覆盖客体刚写回的结果。
-                    store.save(job, "waiting", "");
-                    if (!part.renameTo(new File(inbox, job.id))) throw new IOException("Cannot publish IPA");
-                }
+                // 先记录等待状态再发布完整目录，避免覆盖客体刚写回的结果。
+                store.save(job, "waiting", "");
+                if (!part.renameTo(new File(inbox, job.id))) throw new IOException("Cannot publish IPA");
             }
+        } catch (IpaSpace.Full e) {
+            failure = e.needed < 0 ? c.getString(R.string.ipa_storage_full)
+                    : c.getString(R.string.ipa_no_space, android.text.format.Formatter.formatShortFileSize(c, e.needed), android.text.format.Formatter.formatShortFileSize(c, e.free));
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Cannot unpack IPA", e);
-            failure = c.getString(R.string.ipa_read_failed, job.name) +
-                    (e.getMessage() != null ? " " + e.getMessage() : "");
+            failure = diskFull(e) ? c.getString(R.string.ipa_storage_full)
+                    : c.getString(R.string.ipa_read_failed, job.name) +
+                            (e.getMessage() != null ? " " + e.getMessage() : "");
         }
         if (failure != null) store.fail(job, staging, failure);
         else wake(new File(inbox, ".wake"));
@@ -168,45 +162,26 @@ final class Installer {
 
     /** Payload/ of the IPA into `to`. 0: done; -1: not a ZIP archive; 1: no Payload/ in it. */
     private static int unpack(Context c, Uri uri, File to, InstallJobs store, InstallJobs.Job job) throws IOException {
-        try (InputStream raw = c.getContentResolver().openInputStream(uri)) {
-            if (raw == null) throw new IOException("no stream");
-            ZipInputStream zip = new ZipInputStream(new BufferedInputStream(raw, 1 << 16));
-            boolean any = false, payload = false;
-            long last = android.os.SystemClock.elapsedRealtime();
-            byte[] buf = new byte[1 << 16];
-            for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-                any = true;
-                File f = InstallJobs.payloadFile(to, e.getName());
-                if (f == null) continue;
-                payload = true;
-                if (e.isDirectory()) {
-                    f.mkdirs();
-                    continue;
-                }
-                f.getParentFile().mkdirs();
-                try (OutputStream out = new FileOutputStream(f)) {
-                    for (int n; (n = zip.read(buf)) > 0; ) {
-                        out.write(buf, 0, n);
-                        job.bytes += n;
-                        long now = android.os.SystemClock.elapsedRealtime();
-                        if (now - last >= 350) {
-                            store.save(job, "unpacking", "");
-                            last = now;
-                        }
-                    }
-                }
+        IpaSpace space = new IpaSpace(to::getUsableSpace);
+        try (AssetFileDescriptor asset = c.getContentResolver().openAssetFileDescriptor(uri, "r")) {
+            if (asset == null) throw new IOException("no stream");
+            // 仅对完整普通文件读取中央目录。管道和子区间直接从原始流解包，避免重复请求文件。
+            long length = asset.getParcelFileDescriptor().getStatSize();
+            boolean whole = length >= 0 && asset.getStartOffset() == 0
+                    && (asset.getDeclaredLength() < 0 || asset.getDeclaredLength() == length);
+            space.check(whole ? IpaSpace.payloadBytes(new File("/proc/self/fd/" +
+                    asset.getParcelFileDescriptor().getFd())) : 0);
+            try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(asset.createInputStream(), 1 << 16))) {
+                return IpaArchive.extract(to, store, job, zip, space);
             }
-            return !any ? -1 : payload ? 0 : 1;
         }
     }
 
-    private static long size(Context c, Uri u) {
-        try (Cursor cur = c.getContentResolver().query(u, new String[] {OpenableColumns.SIZE}, null, null, null)) {
-            if (cur != null && cur.moveToFirst() && !cur.isNull(0)) return cur.getLong(0);
-        } catch (RuntimeException e) {
-            Log.w(TAG, "no size for " + u, e);
+    private static boolean diskFull(Throwable error) {
+        for (Throwable t = error; t != null; t = t.getCause()) {
+            if (t instanceof ErrnoException && ((ErrnoException) t).errno == OsConstants.ENOSPC) return true;
         }
-        return -1;
+        return false;
     }
 
     /** A byte into the daemon's FIFO; nothing if nobody reads it (iOS not running yet). */

@@ -46,7 +46,13 @@ final class GuestFiles {
         copy(c, "assets/audio/iDroidAudio.driver/", new File(root, "Library/Audio/Plug-Ins/HAL/iDroidAudio.driver"));
         copy(c, "assets/daemons/", new File(root, "usr/libexec"));
         daemonJobs(c, root);
-        shallowFramebuffer(root);
+        try {
+            GuestLanguage.apply(root, Languages.guest(c, device), Setup.firstBoot(c));
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot apply language and framebuffer preferences", e);
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() ->
+                    android.widget.Toast.makeText(c, R.string.lang_error, android.widget.Toast.LENGTH_LONG).show());
+        }
         timeZone(root);
         registry(c, root);
         camera(c, root);
@@ -140,35 +146,6 @@ final class GuestFiles {
             Log.w(TAG, "cannot make the registry again", e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-        }
-    }
-
-    /**
-     * Core Animation composites into an 8-bit framebuffer: a managed preference of the user,
-     * CAEnableDeepFramebuffer false, which `fwprep data` writes into a Data volume it makes, and
-     * this into one made before. Without it the firmware's display (extended colour) gets a
-     * deep framebuffer, RGB10A8_2P_XR10 with its alpha in a plane of its own, whose pipelines
-     * read that plane in place, which a GPU without VK_EXT_attachment_feedback_loop_layout
-     * cannot (backboardd aborts), and whose 10-bit words the display shows as 8-bit ones.
-     * A file there with the key is left as it is.
-     */
-    private static void shallowFramebuffer(File root) {
-        File f = new File(root, "private/var/Managed Preferences/mobile/.GlobalPreferences.plist");
-        String key = "CAEnableDeepFramebuffer";
-        try {
-            if (f.exists() && new String(readAll(f), java.nio.charset.StandardCharsets.ISO_8859_1).contains(key)) return;
-            if (!f.getParentFile().isDirectory() && !f.getParentFile().mkdirs()) throw new IOException("no " + f.getParent());
-            String plist = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
-                    + "<!DOCTYPE plist PUBLIC \"-//Apple//DTD PLIST 1.0//EN\" \"http://www.apple.com/DTDs/PropertyList-1.0.dtd\">\n"
-                    + "<plist version=\"1.0\">\n<dict>\n\t<key>" + key + "</key>\n\t<false/>\n</dict>\n</plist>\n";
-            File fresh = new File(f.getPath() + ".new");
-            try (OutputStream out = new FileOutputStream(fresh)) {
-                out.write(plist.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-            }
-            fresh.setReadable(true, false);
-            if (!fresh.renameTo(f)) throw new IOException("cannot put " + f + " in place");
-        } catch (IOException e) {
-            Log.w(TAG, "cannot set the framebuffer's depth", e);
         }
     }
 
