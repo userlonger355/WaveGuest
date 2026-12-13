@@ -130,7 +130,7 @@ final class InstallHistory {
             label(item, device.words(activity.getString(stage(j.stage))).toString(), 15, color);
             String time = j.id.substring(4,6) + "/" + j.id.substring(6,8) + "  " + j.id.substring(9,11)
                     + ":" + j.id.substring(11,13) + ":" + j.id.substring(13,15);
-            if (j.bytes > 0) time += "   ·   " + activity.getString(R.string.ipa_unpacked, Setup.bytes(j.bytes));
+            if (j.bytes > 0) time += "   ·   " + activity.getString(R.string.ipa_unpacked, android.text.format.Formatter.formatShortFileSize(activity, j.bytes));
             label(item, time, 12, ui.textSecondary);
             if (!j.detail.isEmpty()) label(item, detail(j.detail), 13, ui.warn);
         }
@@ -147,7 +147,9 @@ final class InstallHistory {
     }
 
     private String detail(String s) {
-        if (s.startsWith("Its executable is missing")) return activity.getString(R.string.ipa_bad_executable);
+        if (s.startsWith("It is encrypted by the App Store")) return activity.getString(R.string.ipa_encrypted);
+        if (s.startsWith("It has no 64-bit ARM code")) return activity.getString(R.string.ipa_arch);
+        if (s.startsWith("Its executable is missing") || s.startsWith("Its executable is cut short")) return activity.getString(R.string.ipa_bad_executable);
         if (s.startsWith("Its Info.plist")) return activity.getString(R.string.ipa_bad_info);
         if (s.startsWith("The IPA file does not have one app")) return activity.getString(R.string.ipa_bad_payload);
         if (s.startsWith("LaunchServices did not")) return device.words(activity.getString(R.string.ipa_register_reason)).toString();

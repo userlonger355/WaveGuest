@@ -2,15 +2,21 @@
 
 **Wi-Fi for the iPhone guest on Android.** This independent fork of [iDroid](https://github.com/tiann/iDroid) mirrors Android's active Wi-Fi connection through the guest's `en0` interface. Guest traffic follows Android's default network, which can include a VPN or mobile data. Choose the access point on Android. The guest cannot change the host radio or join other access points.
 
-## Настройка на Android
+## Русский язык и установка IPA в версии 0.6.3
 
-1. Подключи телефон к Wi-Fi. При первом запуске WaveGuest выбери **iPhone 14**. У приложения отдельное хранилище. Для установки можно выбрать совместимый файл IPSW.
-2. Если нужно настоящее имя сети, включи геолокацию Android. Удерживай значок WaveGuest, выбери **Settings → Wi-Fi network name in iOS** и разреши точное местоположение. Без разрешения используется имя **Android Wi-Fi**.
-3. Открой в Safari сайт https://example.com и проверь раздел Wi-Fi в настройках iOS. Для проверки переключения отключи на Android мобильные данные, затем отключи и снова включи Wi-Fi.
+1. Выбери **Language · Язык → Русский** на первом экране. Если Android уже на русском, мастер настройки сразу откроется на русском.
+2. Выбери **iPhone 14**, подготовь прошивку и проверь пункт **Язык iOS** на последнем шаге. Для iPad выбор хранится отдельно.
+3. Нажми **Запустить iOS и выбрать IPA** или удерживай значок WaveGuest на рабочем столе Android и выбери **Установить IPA**. Можно выбрать сразу несколько файлов. Этапы и ошибки видны в **Настройки → История установки IPA**. Поддерживаются незашифрованные приложения для ARM64. Регистрация приложения в iOS не гарантирует, что оно запустится.
+
+При обновлении с версии 0.6.2 установи APK поверх предыдущей сборки. Менять язык уже настроенной системы можно через **Настройки → Язык iOS** в меню значка WaveGuest. Полностью закрой WaveGuest и запусти снова. Пункт **Как в гостевой системе** снимает принудительный выбор языка.
+
+## Wi-Fi на iPhone
+
+Подключи телефон к Wi-Fi. Если нужно настоящее имя сети, включи геолокацию Android. Удерживай значок WaveGuest, выбери **Настройки → Название сети Wi-Fi в iOS** и разреши точное местоположение. Без разрешения используется имя **Android Wi-Fi**.
 
 ## Source and verification
 
-The [wifi-v0.6 branch](https://github.com/userlonger355/WaveGuest/tree/wifi-v0.6) contains the 0.6.2 Wi-Fi test build sources, based on v0.6 with networking fixes from upstream. The main branch includes additional upstream development. The example download in the original documentation below is for upstream iDroid.
+The [wifi-v0.6 branch](https://github.com/userlonger355/WaveGuest/tree/wifi-v0.6) contains the 0.6.3 test build sources, based on v0.6 with networking fixes from upstream. The main branch includes additional upstream development. The IPA storage checks come from [kam’s upstream contribution](https://github.com/tiann/iDroid/pull/1022). The example download in the original documentation below is for upstream iDroid.
 
 The test APK uses Android SDK 36, NDK r29 and a local test signing key. It rebuilds the Android resources, Java classes, display JNI and ikernel. Guest assets and unchanged native libraries come from the original v0.6 APK (SHA-256 `a4b7cf4301c6d88008ebff44141356c4bcd71308b04e8a9189c143a6d7a6f31c`). For a full source build see [building](docs/building.md) and [the Android workflow](.github/workflows/apk.yml).
 

@@ -12,4 +12,12 @@
             android:targetPackage="dev.waveguest.panel"
             android:targetClass="dev.waveguest.panel.SettingsActivity" />
     </shortcut>
+    <shortcut android:shortcutId="install_ipa" android:enabled="true"
+        android:icon="@drawable/ic_shortcut_ipa"
+        android:shortcutShortLabel="@string/ipa_pick"
+        android:shortcutLongLabel="@string/ipa_pick">
+        <intent android:action="dev.waveguest.panel.PICK_IPA"
+            android:targetPackage="dev.waveguest.panel"
+            android:targetClass="dev.waveguest.panel.SettingsActivity" />
+    </shortcut>
 </shortcuts>

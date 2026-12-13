@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lang_app">Language · Язык</string>
+    <string name="lang_guest">%1$s language</string>
+    <string name="lang_system">Follow Android</string>
+    <string name="lang_original">Use guest settings</string>
+    <string name="lang_next_boot">Saved. The language changes when you restart the guest system.</string>
+    <string name="lang_error">Could not apply the guest language. Your existing preferences were kept.</string>
+    <string name="ipa_section">Apps for %1$s</string>
+    <string name="ipa_setup">Start iOS and choose an IPA</string>
+    <string name="ipa_hint">Select one or more unencrypted .ipa files. To install more later, hold the WaveGuest icon and choose Install IPA.</string>
+    <string name="ipa_encrypted">The App Store encrypted this app. Choose an unencrypted IPA.</string>
+    <string name="ipa_arch">This app has no ARM64 executable.</string>
+    <string name="memory_unit">\u00a0GB</string>
+</resources>

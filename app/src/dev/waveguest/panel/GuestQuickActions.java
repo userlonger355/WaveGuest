@@ -130,6 +130,9 @@ final class GuestQuickActions {
         button(bottom, R.drawable.nav_switch, R.string.nav_switch,
                 () -> activity.startActivity(new Intent(activity, SettingsActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
         bottom.addView(new HoldPower(), cell());
+        android.widget.Button install = ui.button(box, activity.getString(R.string.ipa_pick),
+                v -> { close(); InstallActivity.pick(activity); });
+        install.getLayoutParams().width = LinearLayout.LayoutParams.MATCH_PARENT;
         dialog.setContentView(box);
         Window w = dialog.getWindow();
         w.setBackgroundDrawable(ui.sheet(dp(24)));

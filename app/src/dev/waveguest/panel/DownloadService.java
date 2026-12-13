@@ -26,6 +26,10 @@ import android.util.Log;
  * screen is off: they take a while.
  */
 public final class DownloadService extends Service {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Languages.wrap(base));
+    }
+
     static final String START = "dev.waveguest.panel.download.START", PAUSE = "dev.waveguest.panel.download.PAUSE";
     private static final String CHANNEL = "download";
     private static final int NOTIFICATION = 1;
@@ -146,9 +150,9 @@ public final class DownloadService extends Service {
             text = SetupActivity.installStep(this) + " · " + permille / 10 + " % · " + FirmwareInstall.progressDetail(this);
         } else {
             permille = (int) (s.done * 1000 / FirmwareDownload.total(this));
-            text = getString(R.string.firmware_progress, Setup.bytes(s.done), Setup.bytes(FirmwareDownload.total(this)));
+            text = getString(R.string.firmware_progress, android.text.format.Formatter.formatShortFileSize(this, s.done), android.text.format.Formatter.formatShortFileSize(this, FirmwareDownload.total(this)));
             if (s.phase == FirmwareDownload.Phase.DOWNLOADING && s.speed > 0)
-                text += " · " + getString(R.string.firmware_speed, Setup.bytes((long) s.speed),
+                text += " · " + getString(R.string.firmware_speed, android.text.format.Formatter.formatShortFileSize(this, (long) s.speed),
                         Setup.duration(this, (long) ((FirmwareDownload.total(this) - s.done) / s.speed)));
         }
         PendingIntent open = PendingIntent.getActivity(this, 0, new Intent(this, SetupActivity.class)

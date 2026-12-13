@@ -1,0 +1,15 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="lang_app">语言 · Язык</string>
+    <string name="lang_guest">%1$s 语言</string>
+    <string name="lang_system">跟随 Android</string>
+    <string name="lang_original">使用系统原有设置</string>
+    <string name="lang_next_boot">已保存。下次启动客体系统时生效。</string>
+    <string name="lang_error">未能设置语言，已保留原有偏好设置。</string>
+    <string name="ipa_section">%1$s 应用</string>
+    <string name="ipa_setup">启动 iOS 并选择 IPA</string>
+    <string name="ipa_hint">可选择多个未加密的 .ipa 文件。以后也可长按 WaveGuest 图标并选择安装 IPA。</string>
+    <string name="ipa_encrypted">此应用已被 App Store 加密，请选择未加密的 IPA。</string>
+    <string name="ipa_arch">此应用不含 ARM64 可执行文件。</string>
+    <string name="memory_unit">\u00a0GB</string>
+</resources>

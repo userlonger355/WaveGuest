@@ -1,0 +1,24 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="net_check">Диагностика сети</string>
+    <string name="net_check_detail">Проверить подключение Android, DNS и HTTPS в гостевой системе</string>
+    <string name="net_host">Android · %s</string>
+    <string name="net_validated">Интернет доступен</string>
+    <string name="net_unverified">Доступ в интернет не подтверждён</string>
+    <string name="net_unknown">Статус неизвестен</string>
+    <string name="net_offline">Нет активной сети</string>
+    <string name="net_consent">Проверить подключение в %1$s? При проверке интерфейса, DNS и HTTPS система отправит запрос HEAD на https://example.com/ без файлов, учётных данных и cookie. Сайт увидит ваш внешний IP-адрес.</string>
+    <string name="net_run">Проверить</string>
+    <string name="net_not_running">Запустите выбранную систему и повторите проверку.</string>
+    <string name="net_unavailable">Нет ответа из гостевой системы. Проверьте версию вспомогательной службы.</string>
+    <string name="net_in_progress">Проверяем %s…</string>
+    <string name="net_busy">В %s уже идёт проверка. Попробуйте позже.</string>
+    <string name="net_previous">Предыдущая проверка\n\n%s</string>
+    <string name="net_report">%1$s · example.com\nИнтерфейс (en0 IPv4) · %2$s\nDNS · %3$s\nHTTPS · %4$s</string>
+    <string name="net_ok">Успешно</string>
+    <string name="net_failed">Ошибка</string>
+    <string name="net_timeout">Время ожидания истекло</string>
+    <string name="net_skipped">Не проверено</string>
+    <string name="net_http">Связь есть, но код ответа сервера вне диапазона 2xx</string>
+    <string name="net_tls">Ошибка TLS или сертификата</string>
+</resources>

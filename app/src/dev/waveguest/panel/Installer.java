@@ -21,15 +21,11 @@ import android.widget.Toast;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileDescriptor;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
-import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
@@ -71,7 +67,7 @@ final class Installer {
     /** Serialize extraction and cleanup on the same worker, even for multi-file shares. */
     static void handle(Activity activity, Intent intent) {
         if (intent == null || !ACTION.equals(intent.getAction()) || intent.getClipData() == null) return;
-        Context app = activity.getApplicationContext();
+        Context app = Languages.wrap(activity.getApplicationContext());
         // 固定选择时的系统目录。排队期间切换设备不会把安装包投递给另一个系统。
         Device device = Device.current(app);
         if (!device.ios()) return;
@@ -85,7 +81,7 @@ final class Installer {
                 Map<InstallJobs.Job, Uri> queue = new LinkedHashMap<>();
                 for (int i = 0; i < clip.getItemCount(); i++) {
                     Uri u = clip.getItemAt(i).getUri();
-                    if (u == null) continue;
+                    if (u == null || !"content".equals(u.getScheme())) continue;
                     String name = displayName(app, u);
                     InstallJobs.Job j = new InstallJobs.Job(InstallJobs.newId(),
                             name != null ? name : String.valueOf(u.getLastPathSegment()));
@@ -133,7 +129,7 @@ final class Installer {
             }
         } catch (IpaSpace.Full e) {
             failure = e.needed < 0 ? c.getString(R.string.ipa_storage_full)
-                    : c.getString(R.string.ipa_no_space, Setup.bytes(e.needed), Setup.bytes(e.free));
+                    : c.getString(R.string.ipa_no_space, android.text.format.Formatter.formatShortFileSize(c, e.needed), android.text.format.Formatter.formatShortFileSize(c, e.free));
         } catch (IOException | RuntimeException e) {
             Log.e(TAG, "Cannot unpack IPA", e);
             failure = diskFull(e) ? c.getString(R.string.ipa_storage_full)
@@ -176,42 +172,9 @@ final class Installer {
             space.check(whole ? IpaSpace.payloadBytes(new File("/proc/self/fd/" +
                     asset.getParcelFileDescriptor().getFd())) : 0);
             try (ZipInputStream zip = new ZipInputStream(new BufferedInputStream(asset.createInputStream(), 1 << 16))) {
-                return extract(to, store, job, zip, space);
+                return IpaArchive.extract(to, store, job, zip, space);
             }
         }
-    }
-
-    private static int extract(File to, InstallJobs store, InstallJobs.Job job,
-                               ZipInputStream zip, IpaSpace space) throws IOException {
-        boolean any = false, payload = false;
-        long last = android.os.SystemClock.elapsedRealtime();
-        byte[] buf = new byte[1 << 16];
-        for (ZipEntry e; (e = zip.getNextEntry()) != null; ) {
-            any = true;
-            File f = InstallJobs.payloadFile(to, e.getName());
-            if (f == null) continue;
-            payload = true;
-            space.entry();
-            if (e.isDirectory()) {
-                f.mkdirs();
-                continue;
-            }
-            f.getParentFile().mkdirs();
-            try (OutputStream out = new FileOutputStream(f)) {
-                for (int n; (n = zip.read(buf)) > 0; ) {
-                    space.beforeWrite(n);
-                    out.write(buf, 0, n);
-                    job.bytes += n;
-                    long now = android.os.SystemClock.elapsedRealtime();
-                    if (now - last >= 350) {
-                        store.save(job, "unpacking", "");
-                        last = now;
-                    }
-                }
-            }
-        }
-        space.check(0);
-        return !any ? -1 : payload ? 0 : 1;
     }
 
     private static boolean diskFull(Throwable error) {

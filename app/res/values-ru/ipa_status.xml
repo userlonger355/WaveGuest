@@ -1,0 +1,31 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="ipa_history">История установки IPA</string>
+    <string name="ipa_history_detail">Ход установки, регистрация и восстановление приложений</string>
+    <string name="ipa_status_error">Не удалось сохранить статус установки.</string>
+    <string name="ipa_none">В этой системе ещё не устанавливали приложения.</string>
+    <string name="ipa_note">Установка продолжится после закрытия окна. После регистрации проверьте, запускается ли приложение с экрана «Домой».</string>
+    <string name="ipa_queued_job">В очереди</string>
+    <string name="ipa_unpacking">Распаковка</string>
+    <string name="ipa_waiting">Ожидание запуска iOS</string>
+    <string name="ipa_checking">Проверка приложения</string>
+    <string name="ipa_moving">Замена файлов приложения</string>
+    <string name="ipa_registering">Регистрация в iOS</string>
+    <string name="ipa_installed">Зарегистрировано в iOS</string>
+    <string name="ipa_restoring">Восстановление предыдущей версии</string>
+    <string name="ipa_restored">Не удалось обновить приложение. Предыдущая версия восстановлена.</string>
+    <string name="ipa_recovery">Восстановление приостановлено. Перезапустите iOS для повторной попытки.</string>
+    <string name="ipa_invalid">Приложение не прошло проверку</string>
+    <string name="ipa_failed">Не удалось установить</string>
+    <string name="ipa_unpack_failed">Не удалось распаковать</string>
+    <string name="ipa_interrupted">Распаковка прервана. Выберите IPA ещё раз.</string>
+    <string name="ipa_unpacked">Распаковано %1$s</string>
+    <string name="ipa_result_unknown">Ожидание результата установки</string>
+    <string name="ipa_move_reason">Не удалось переместить файлы приложения.</string>
+    <string name="ipa_register_reason">Служба LaunchServices не смогла зарегистрировать приложение.</string>
+    <string name="ipa_interrupted_reason">Установка прервана.</string>
+    <string name="ipa_bad_executable">Исполняемый файл приложения отсутствует или повреждён.</string>
+    <string name="ipa_bad_info">Файл Info.plist отсутствует или содержит ошибки.</string>
+    <string name="ipa_bad_payload">Папка Payload должна содержать ровно одно приложение.</string>
+    <string name="ipa_no_receipt">Результат установки неизвестен. Проверьте экран «Домой».</string>
+</resources>

@@ -27,6 +27,10 @@ import java.io.InputStream;
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Languages.wrap(base));
+    }
+
     private enum Page { MAIN, ABOUT, LICENSES, TEXT }
 
     private Ui ui;
@@ -111,6 +115,10 @@ public final class SettingsActivity extends Activity {
         }
         if (Build.VERSION.SDK_INT >= 33) takeBack();
         render();
+        if (saved == null && InstallActivity.PICK.equals(getIntent().getAction())) {
+            getIntent().setAction(null);
+            InstallActivity.pick(this);
+        }
     }
 
     @Override
@@ -169,8 +177,19 @@ public final class SettingsActivity extends Activity {
         LinearLayout g = group(null);
         updateDetail = row(g, getString(R.string.settings_update), getString(R.string.settings_version, version()), v -> checkUpdate());
         if (checking) updateDetail.setText(R.string.update_checking);
-        g = group(getString(R.string.settings_device));
+        row(g, getString(R.string.lang_app), Languages.appLabel(this), v -> Languages.chooseApp(this));
         Device current = Device.current(this);
+        if (current.ios()) {
+            row(g, getString(R.string.lang_guest, current.system), Languages.guestLabel(this, current),
+                    v -> Languages.chooseGuest(this, current, false, this::render));
+            g = group(getString(R.string.ipa_section, current.system));
+            row(g, getString(R.string.ipa_pick), getString(R.string.ipa_pick_detail, current.system),
+                    v -> InstallActivity.pick(this));
+            row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),
+                    v -> { Installer.recover(this); InstallHistory.show(this); });
+            ui.paragraph(body, getString(R.string.ipa_hint));
+        }
+        g = group(getString(R.string.settings_device));
         for (Device d : Device.listed()) {
             boolean now = d == current;
             String detail = d.system + " " + d.version + (now ? " · " + getString(R.string.settings_device_current) : "");
@@ -186,10 +205,6 @@ public final class SettingsActivity extends Activity {
                     });
         }
         if (current.ios()) {
-            row(g, getString(R.string.ipa_pick), getString(R.string.ipa_pick_detail, current.system),
-                    v -> InstallActivity.pick(this));
-            row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),
-                    v -> { Installer.recover(this); InstallHistory.show(this); });
             row(g, getString(R.string.net_check), getString(R.string.net_check_detail),
                     v -> NetworkCheck.show(this, current));
         }

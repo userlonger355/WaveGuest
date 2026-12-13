@@ -161,6 +161,7 @@ final class FirmwareInstall {
             if (root.exists() && !deleteTree(root)) throw new IOException("cannot remove the old " + root);
             if (!staging.renameTo(root)) throw new IOException("cannot rename " + staging);
             status.done = total();
+            Languages.newInstall(context, device);
             status.phase = Phase.DONE;
             Log.i(TAG, "firmware installed");
             return true;

@@ -25,6 +25,7 @@
 
     <application
         android:label="WaveGuest"
+        android:localeConfig="@xml/locales_config"
         android:icon="@mipmap/ic_launcher"
         android:allowBackup="false"
         android:extractNativeLibs="true"

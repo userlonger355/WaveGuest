@@ -37,6 +37,10 @@ import java.util.Locale;
  * like. MainActivity opens it while Setup.needed says so.
  */
 public final class SetupActivity extends Activity {
+    @Override protected void attachBaseContext(android.content.Context base) {
+        super.attachBaseContext(Languages.wrap(base));
+    }
+
     private enum Step { WELCOME, DEVICE, GPU, BACKGROUND, FIRMWARE, FIRST_BOOT }
 
     private Ui ui;
@@ -180,6 +184,9 @@ public final class SetupActivity extends Activity {
         title.setText(words(getText(R.string.welcome_title)));
         // One line of what this is, the choice, then the small print: the page is the
         // choice's, and fits a phone's screen without scrolling.
+        LinearLayout languages = ui.card(body, null);
+        ui.row(languages, getString(R.string.lang_app), Languages.appLabel(this),
+                switching ? null : v -> Languages.chooseApp(this));
         text(body, getText(R.string.welcome_body), 16, WHITE);
         next.setText(R.string.welcome_start);
         // Which device: the one the app is now is marked, and another is a tap away. The
@@ -215,7 +222,7 @@ public final class SetupActivity extends Activity {
         words.addView(name);
         TextView detail = new TextView(this);
         detail.setText(d.name + " · " + (d.installed(this) ? getString(R.string.welcome_installed)
-                : getString(R.string.welcome_download, Setup.bytes(d.downloadTotal()))));
+                : getString(R.string.welcome_download, android.text.format.Formatter.formatShortFileSize(this, d.downloadTotal()))));
         detail.setTextColor(GREY);
         detail.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14);
         words.addView(detail);
@@ -298,7 +305,7 @@ public final class SetupActivity extends Activity {
         double gib = mem / (double) (1L << 30);
         int sold = 32;  // as sold: the size the device's memory is sold as, above what the system reports
         for (int g : new int[] {2, 3, 4, 6, 8, 10, 12, 16, 18, 20, 24}) if (g >= gib) { sold = g; break; }
-        String memText = sold + " GB";
+        String memText = sold + getString(R.string.memory_unit);
         boolean memOk = mem >= Setup.MEMORY_RECOMMENDED;
         item(R.string.device_memory, getString(memOk ? R.string.device_memory_ok : R.string.device_memory_low, memText),
                 memOk ? GREEN : AMBER);
@@ -306,11 +313,11 @@ public final class SetupActivity extends Activity {
         // Enough for a download, or only for an IPSW already on the phone (amber), or neither.
         boolean storage = Setup.storageOk(this), storageLocal = Setup.storageOkLocal(this);
         ok &= storageLocal;
-        String free = Setup.bytes(Setup.freeStorage(this));
+        String free = android.text.format.Formatter.formatShortFileSize(this, Setup.freeStorage(this));
         item(R.string.device_storage, Kernel.hasFirmware(this) ? getString(R.string.device_storage_installed, free)
                 : storage ? getString(R.string.device_storage_ok, free)
-                : storageLocal ? getString(R.string.device_storage_local, free, Setup.bytes(Setup.storageNeeded(this)))
-                : getString(R.string.device_storage_low, free, Setup.bytes(Setup.storageNeededLocal(this))),
+                : storageLocal ? getString(R.string.device_storage_local, free, android.text.format.Formatter.formatShortFileSize(this, Setup.storageNeeded(this)))
+                : getString(R.string.device_storage_low, free, android.text.format.Formatter.formatShortFileSize(this, Setup.storageNeededLocal(this))),
                 storage ? GREEN : storageLocal ? AMBER : RED);
 
         if (!ok) {
@@ -462,7 +469,7 @@ public final class SetupActivity extends Activity {
             return;
         }
         next.setEnabled(false);
-        String total = Setup.bytes(FirmwareDownload.total(this));
+        String total = android.text.format.Formatter.formatShortFileSize(this, FirmwareDownload.total(this));
         Device device = Device.current(this);
         text(body, getString(R.string.firmware_body, device.version, device.build, device.name, total, device.system), 16, WHITE);
         if (DownloadService.localRunning()) {
@@ -522,8 +529,8 @@ public final class SetupActivity extends Activity {
         }
         boolean started = FirmwareDownload.have(this) > 0;
         if (!Setup.storageOk(this)) {
-            text(body, getString(R.string.device_storage_low, Setup.bytes(Setup.freeStorage(this)),
-                    Setup.bytes(Setup.storageNeeded(this))), 15, RED);
+            text(body, getString(R.string.device_storage_low, android.text.format.Formatter.formatShortFileSize(this, Setup.freeStorage(this)),
+                    android.text.format.Formatter.formatShortFileSize(this, Setup.storageNeeded(this))), 15, RED);
             button(body, getString(R.string.retry), v -> render());
         } else {
             button(body, getString(started ? R.string.firmware_resume : R.string.firmware_download), v -> {
@@ -548,7 +555,7 @@ public final class SetupActivity extends Activity {
     private void cancelDownload() {
         new android.app.AlertDialog.Builder(this)
                 .setTitle(getString(R.string.firmware_cancel))
-                .setMessage(getString(R.string.firmware_cancel_detail, Setup.bytes(FirmwareDownload.have(this))))
+                .setMessage(getString(R.string.firmware_cancel_detail, android.text.format.Formatter.formatShortFileSize(this, FirmwareDownload.have(this))))
                 .setNegativeButton(android.R.string.cancel, null)
                 .setPositiveButton(R.string.firmware_cancel_confirm, (dialog, which) -> {
                     if (!DownloadService.running()) FirmwareDownload.delete(this);
@@ -585,13 +592,13 @@ public final class SetupActivity extends Activity {
         boolean running = DownloadService.running();
         long done = running ? s.done : FirmwareDownload.have(this);
         progress.setProgress((int) (done * 1000 / FirmwareDownload.total(this)));
-        progressText.setText(getString(R.string.firmware_progress, Setup.bytes(done), Setup.bytes(FirmwareDownload.total(this))));
+        progressText.setText(getString(R.string.firmware_progress, android.text.format.Formatter.formatShortFileSize(this, done), android.text.format.Formatter.formatShortFileSize(this, FirmwareDownload.total(this))));
         String detail = "";
         int color = GREY;
         switch (s.phase) {
             case CONNECTING: detail = getString(R.string.firmware_connecting); break;
             case DOWNLOADING:
-                if (s.speed > 0) detail = getString(R.string.firmware_speed, Setup.bytes((long) s.speed),
+                if (s.speed > 0) detail = getString(R.string.firmware_speed, android.text.format.Formatter.formatShortFileSize(this, (long) s.speed),
                         Setup.duration(this, (long) ((FirmwareDownload.total(this) - done) / s.speed)));
                 break;
             case WAITING: detail = getString(R.string.firmware_waiting, s.retryIn); color = AMBER; break;
@@ -609,10 +616,24 @@ public final class SetupActivity extends Activity {
 
     private void firstBoot() {
         title.setText(words(getText(R.string.first_boot_title)));
-        boolean mac = Device.current(this) == Device.MAC;
+        Device current = Device.current(this);
+        if (current.ios()) {
+            ui.row(ui.card(body, null), getString(R.string.lang_guest, current.system),
+                    Languages.guestLabel(this, current),
+                    v -> Languages.chooseGuest(this, current, true, this::render));
+        }
+        boolean mac = current == Device.MAC;
         text(body, getText(mac ? R.string.first_boot_body_mac : R.string.first_boot_body), 16, WHITE);
         boolean firmware = Kernel.hasFirmware(this);
         if (!firmware) text(body, getString(R.string.first_boot_no_firmware), 15, RED);
+        if (firmware && current.ios()) {
+            button(body, getString(R.string.ipa_setup), v -> {
+                Setup.markDone(this);
+                startActivity(new Intent(this, MainActivity.class).setAction(InstallActivity.PICK));
+                finish();
+            });
+            text(body, getString(R.string.ipa_hint), 14, GREY);
+        }
         next.setText(words(getText(R.string.first_boot_start)));
         next.setEnabled(firmware);
         next.setOnClickListener(v -> {
