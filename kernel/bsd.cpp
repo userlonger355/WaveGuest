@@ -31,6 +31,7 @@
 #include "hostlink.h"
 #include "iokit.h"
 #include "torch.h"
+#include "wifi.h"
 #include "darwin.h"
 #include "loader.h"
 #include "log.h"
@@ -1427,7 +1428,11 @@ Sys bsd(Ctx& c, int n, const uint64_t* a) {
       Sys net_res;
       if (net_ioctl(fd, req, a[2], &net_res)) return net_res;
       switch (req) {
-        case 0x800c6502u:  // SIOCSKEVFILT: the kernel event socket's filter
+        case 0x800c6502u:  // SIOCSKEVFILT
+          if (wifi::enabled()) {
+            wifi::set_kev_filter(fd, a[2], &net_res);
+            return net_res;
+          }
           return Sys::ok();
         case 0xc0644e03u:  // CTLIOCGINFO (struct ctl_info: id, name[96]): any name has id 1
           if (a[2]) { uint32_t id = 1; memcpy(gp<void>(a[2]), &id, 4); }

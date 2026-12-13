@@ -27,6 +27,7 @@
 #include "kevent.h"
 #include "log.h"
 #include "torch.h"
+#include "wifi.h"
 #include "memobj.h"
 #include "path.h"
 #include "trap.h"
@@ -670,7 +671,7 @@ Sys open_socket(int domain, int type, int protocol) {
   if (domain == 17) return open_route_socket(type);  // Darwin PF_ROUTE
   // PF_SYSTEM: configd needs an event socket even when no events arrive.
   if (domain == 32 && protocol == 1) {
-    int fd = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
+    int fd = wifi::enabled() ? wifi::open_kev_socket() : eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK);
     if (fd >= 0) set_inert_ctl(fd, false);
     return host(fd);
   }
@@ -893,7 +894,7 @@ Sys necp_action(const uint64_t* a) {
     uint32_t req_index = 0;
     memcpy(&req_index, id, sizeof req_index);
     Interface iface{};
-    if (req_index == kInterfaceIndex) iface = {"en0", kInterfaceIndex, 1, 3, 0, 0x1400, 1500};
+    if (req_index == kInterfaceIndex) iface = {"en0", kInterfaceIndex, 1, wifi::functional_type(), 0, 0x1400, 1500};
     else if (req_index == 1) iface = {"lo0", 1, 1, 1, 0, 0, 16384};
     else return Sys::fail(d::ENOENT_);
     memset(buf, 0, size);
@@ -949,41 +950,53 @@ void resolve4_linux_dns(const char* name, size_t name_len, uint8_t* out, size_t 
   };
   Nameserver servers[4];
   int nservers = 0;
-  if (FILE* f = fopen("/etc/resolv.conf", "r")) {
-    char line[256];
-    while (nservers < 4 && fgets(line, sizeof line, f)) {
-      char ip[96];
-      if (sscanf(line, " nameserver %95s", ip) != 1) continue;
-      in_addr v4{};
-      if (inet_pton(AF_INET, ip, &v4) == 1) {
-        auto* sa = reinterpret_cast<sockaddr_in*>(&servers[nservers].addr);
-        sa->sin_family = AF_INET;
-        sa->sin_port = htons(53);
-        sa->sin_addr = v4;
-        servers[nservers].len = sizeof(sockaddr_in);
-        servers[nservers].family = AF_INET;
-        ++nservers;
-        continue;
-      }
-      uint32_t scope = 0;
-      if (char* pct = strchr(ip, '%')) {
-        *pct = 0;
-        scope = if_nametoindex(pct + 1);
-        if (!scope) continue;
-      }
-      in6_addr v6{};
-      if (inet_pton(AF_INET6, ip, &v6) == 1) {
-        auto* sa6 = reinterpret_cast<sockaddr_in6*>(&servers[nservers].addr);
-        sa6->sin6_family = AF_INET6;
-        sa6->sin6_port = htons(53);
-        sa6->sin6_addr = v6;
-        sa6->sin6_scope_id = scope;
-        servers[nservers].len = sizeof(sockaddr_in6);
-        servers[nservers].family = AF_INET6;
-        ++nservers;
-      }
+  auto add_server = [&](const char* ip_in) {
+    if (nservers >= 4) return;
+    char ip[96];
+    snprintf(ip, sizeof ip, "%s", ip_in);
+    in_addr v4{};
+    if (inet_pton(AF_INET, ip, &v4) == 1) {
+      auto* sa = reinterpret_cast<sockaddr_in*>(&servers[nservers].addr);
+      sa->sin_family = AF_INET;
+      sa->sin_port = htons(53);
+      sa->sin_addr = v4;
+      servers[nservers].len = sizeof(sockaddr_in);
+      servers[nservers].family = AF_INET;
+      ++nservers;
+      return;
     }
-    fclose(f);
+    uint32_t scope = 0;
+    if (char* pct = strchr(ip, '%')) {
+      *pct = 0;
+      scope = if_nametoindex(pct + 1);
+      if (!scope) return;
+    }
+    in6_addr v6{};
+    if (inet_pton(AF_INET6, ip, &v6) == 1) {
+      auto* sa6 = reinterpret_cast<sockaddr_in6*>(&servers[nservers].addr);
+      sa6->sin6_family = AF_INET6;
+      sa6->sin6_port = htons(53);
+      sa6->sin6_addr = v6;
+      sa6->sin6_scope_id = scope;
+      servers[nservers].len = sizeof(sockaddr_in6);
+      servers[nservers].family = AF_INET6;
+      ++nservers;
+    }
+  };
+  // App mode uses only Android's list. An empty list can represent Private
+  // DNS or a transition to a different network. Linux-only boots use resolv.conf.
+  char pathbuf[path::kMax + 32];
+  snprintf(pathbuf, sizeof pathbuf, "%s/../network-dns", path::root());
+  FILE* config = fopen(pathbuf, "r");
+  bool app_list = config != nullptr;
+  if (!app_list && !wifi::enabled()) config = fopen("/etc/resolv.conf", "r");
+  if (config) {
+    char line[256];
+    while (nservers < 4 && fgets(line, sizeof line, config)) {
+      char ip[96];
+      if (sscanf(line, app_list ? " %95s" : " nameserver %95s", ip) == 1) add_server(ip);
+    }
+    fclose(config);
   }
   if (nservers == 0) return;
 
@@ -1097,7 +1110,10 @@ bool net_route_fd(int fd) {
          !memcmp(&local, &peer, len);
 }
 
-void net_fd_closed(int fd) { set_inert_ctl(fd, false); }
+void net_fd_closed(int fd) {
+  set_inert_ctl(fd, false);
+  if (wifi::enabled()) wifi::on_fd_closed(fd);
+}
 
 // A private loopback socket's name goes when its last descriptor does (in any process: a
 // duplicate keeps it): net_lo_closing gives its port before a close, net_lo_closed takes the
@@ -1150,7 +1166,11 @@ Sys resolve4(const uint64_t* a) {
   if (!cap) return Sys::ok();
   if (!vm::range_in_guest(a[2], cap)) return Sys::fail(d::EFAULT_);
   int fd = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
-  if (fd < 0) return Sys::fail(d::err(errno));
+  if (fd < 0) {
+    if (errno != EACCES && errno != EPERM) return Sys::fail(d::err(errno));
+    resolve4_linux_dns(name, a[5], gp<uint8_t>(a[2]), cap, len);
+    return Sys::ok();
+  }
   timeval tv{5, 0};
   setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &tv, sizeof tv);
   setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &tv, sizeof tv);
@@ -1178,6 +1198,9 @@ Sys resolve4(const uint64_t* a) {
     }
   }
   close(fd);
+  // Only an unreachable resolver socket falls back: a connected dnsproxyd that
+  // answers nothing (a negative answer, or strict Private DNS refusing plain
+  // queries) is Android's answer to respect, not a cue to retry over UDP.
   if (!used_android_dns) {
     resolve4_linux_dns(name, a[5], gp<uint8_t>(a[2]), cap, len);
   }

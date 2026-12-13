@@ -24,6 +24,15 @@
 #include "../../kernel/trap.h"
 #include "../../kernel/vm.h"
 
+#include "../../kernel/wifi.h"
+
+namespace idroid::wifi {
+bool enabled() { return false; }
+uint32_t functional_type() { return 3; }
+int open_kev_socket() { return -1; }
+void on_fd_closed(int) {}
+}  // namespace idroid::wifi
+
 namespace idroid {
 char g_exe_path[1024] = "/data/local/tmp/idroid/socktest";
 uint32_t g_log_mask = 0;

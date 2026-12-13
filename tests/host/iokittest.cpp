@@ -31,6 +31,12 @@
 // The rest of the kernel is not part of this unit: the host hooks iokit.cpp links against
 // are stubbed here; the shared arena and its lock are the real ones (kernel/shm.cpp), and
 // so is path resolution (kernel/path.cpp), which finds the registry.
+#include "../../kernel/wifi.h"
+
+namespace idroid::wifi {
+bool enabled() { return false; }
+}  // namespace idroid::wifi
+
 namespace idroid {
 
 int create_host_thread(pthread_t*, const pthread_attr_t*, void* (*)(void*), void*) { return 0; }

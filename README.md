@@ -1,3 +1,13 @@
+# WaveGuest
+
+Android app based on iDroid v0.6. In the iPhone guest, the Wi-Fi control plane mirrors Android’s current connection. Safari and guest apps use the Android default network and DNS. Select the access point on Android. If Android hides its name, iOS gets the label “Android Wi-Fi”. To show the actual SSID, allow precise location in the app’s settings and turn on Android Location.
+
+WaveGuest uses its own package (dev.waveguest.panel) and its own app storage. A local IPSW can be selected in setup. Phone hardware and a prepared guest are required to test the iOS UI. The presence of the status bar icon and compatibility of individual apps vary.
+
+The bridge is adapted from [LemonFan-maker’s Wi-Fi work](https://github.com/tiann/iDroid/pull/235). DNS fallback is adapted from [#1051](https://github.com/tiann/iDroid/pull/1051) and [#1052](https://github.com/tiann/iDroid/pull/1052). Source and build instructions follow under the original project documentation.
+
+---
+
 <p align="center">
   <img src="assets/idroid-logo.svg" alt="iDroid" width="96" height="96">
 </p>

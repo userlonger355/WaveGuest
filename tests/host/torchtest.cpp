@@ -28,6 +28,12 @@
 #include "../../kernel/signals.h"
 #include "../../kernel/torch.h"
 
+#include "../../kernel/wifi.h"
+
+namespace idroid::wifi {
+void report(const Report&) {}
+}  // namespace idroid::wifi
+
 namespace idroid {
 void logf(const char* fmt, ...) {
   va_list ap;

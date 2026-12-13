@@ -31,6 +31,7 @@
 #include "ipc.h"
 #include "log.h"
 #include "path.h"
+#include "wifi.h"
 #include "shm.h"
 #include "signals.h"
 #include "shm.h"
@@ -593,11 +594,25 @@ void add_network_stack() {
     g_nodes.push_back(std::move(n));
   }
   if (!have_iface && platform >= 0) {
-    // configd's SCNetworkInterfaceCreateWithIONetworkInterfaceObject walks up two
-    // IOService parents: interface (IOEthernetInterface "en0") -> controller
-    // (IOEthernetController) -> bus. Keep the bus named "ethernet" rather than "wlan"
-    // so launchd does not spawn wifid (which hangs clients when no Wi-Fi hardware exists).
-    static constexpr uint8_t kEn0Mac[6] = {0x02, 0xd2, 0x7a, 0x00, 0x00, 0x01};
+    // configd walks the bus, controller and interface. Keep a single en0
+    // and publish the WLAN device-tree match only for the bridged iPhone.
+    const bool wlan = wifi::enabled();
+    const auto& kEn0Mac = wifi::kEn0Mac;
+    if (wlan && g_dt_root >= 0) {
+      Node dt;
+      dt.name = "wlan";
+      dt.cls = "IOPlatformDevice";
+      dt.chain = {"IOPlatformDevice", "IOService", "IORegistryEntry", "OSObject"};
+      dt.id = ++top;
+      dt.planes = 2;
+      dt.props.t = Value::kDict;
+      const uint8_t name[] = "wlan", type[] = "network";
+      dt.props.dict = {{"name", bytes(name, sizeof name)}, {"compatible", bytes(name, sizeof name)},
+                       {"device_type", bytes(type, sizeof type)}};
+      dt.parent = g_dt_root;
+      g_nodes[g_dt_root].children.push_back(static_cast<int>(g_nodes.size()));
+      g_nodes.push_back(std::move(dt));
+    }
     int bus_idx = static_cast<int>(g_nodes.size());
     Node bus;
     bus.name = "idroid-net";
@@ -606,19 +621,20 @@ void add_network_stack() {
     bus.id = ++top;
     bus.planes = 1;
     bus.props.t = Value::kDict;
-    bus.props.dict = {{"name", str("ethernet")}};
+    bus.props.dict = {{"name", str(wlan ? "wlan" : "ethernet")}};
     bus.parent = platform;
     g_nodes[platform].children.push_back(bus_idx);
     g_nodes.push_back(std::move(bus));
 
     int ctl_idx = static_cast<int>(g_nodes.size());
     Node ctl;
-    ctl.name = ctl.cls = "IOEthernetController";
+    ctl.name = ctl.cls = wlan ? "IO80211Controller" : "IOEthernetController";
     ctl.chain = {"IOEthernetController", "IONetworkController", "IOService", "IORegistryEntry", "OSObject"};
+    if (wlan) ctl.chain.insert(ctl.chain.begin(), ctl.cls);
     ctl.id = ++top;
     ctl.planes = 1;
     ctl.props.t = Value::kDict;
-    ctl.props.dict = {{"IOClass", str("IOEthernetController")},
+    ctl.props.dict = {{"IOClass", str(ctl.cls.c_str())},
                       {"IOProviderClass", str("IOService")},
                       {"IOMACAddress", bytes(kEn0Mac, sizeof kEn0Mac)},
                       {"IOBuiltin", flag(true)}};
@@ -629,13 +645,14 @@ void add_network_stack() {
     int if_idx = static_cast<int>(g_nodes.size());
     Node iface;
     iface.name = "en0";
-    iface.cls = "IOEthernetInterface";
+    iface.cls = wlan ? "IO80211Interface" : "IOEthernetInterface";
     iface.chain = {"IOEthernetInterface", "IONetworkInterface", "IOService", "IORegistryEntry", "OSObject"};
+    if (wlan) iface.chain.insert(iface.chain.begin(), iface.cls);
     iface.id = ++top;
     iface.planes = 1;
     iface.props.t = Value::kDict;
-    iface.props.dict = {{"IOClass", str("IOEthernetInterface")},
-                        {"IOProviderClass", str("IOEthernetController")},
+    iface.props.dict = {{"IOClass", str(iface.cls.c_str())},
+                        {"IOProviderClass", str(wlan ? "IO80211Controller" : "IOEthernetController")},
                         {"BSD Name", str("en0")},
                         {"IOInterfaceNamePrefix", str("en")},
                         {"IOInterfaceUnit", num(0)},
@@ -643,6 +660,10 @@ void add_network_stack() {
                         {"IOBuiltin", flag(true)},
                         {"IOPrimaryInterface", flag(true)},
                         {"IOMACAddress", bytes(kEn0Mac, sizeof kEn0Mac)}};
+    if (wlan) {
+      iface.props.dict.emplace_back("IO80211InterfaceRole", str("Infrastructure"));
+      iface.props.dict.emplace_back("IOInterfaceName", str("en0"));
+    }
     iface.parent = ctl_idx;
     g_nodes[ctl_idx].children.push_back(if_idx);
     g_nodes.push_back(std::move(iface));
@@ -2650,6 +2671,10 @@ bool serve(Kobj kind, const Request& rq, ReplySpec& out) {
     case 2862: {  // io_service_open_extended(owningTask, connect_type, ndr, properties)
       if (!need_node()) return true;
       uint32_t type = rd.u32();
+      if (conforms(g_nodes[node], "IO80211Controller") || conforms(g_nodes[node], "IO80211Interface")) {
+        out.ret = kIOReturnUnsupported;  // use the Apple80211 socket ioctls
+        return true;
+      }
       ILOG(kMissing, "IOServiceOpen %s type %u", g_nodes[node].cls.c_str(), type);
       if (conforms(g_nodes[node], gpu::kServiceClass) && type == gpu::kEventClient) {
         // A shared event's port: no connection of this process's, an object every process

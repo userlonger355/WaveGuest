@@ -105,6 +105,11 @@ void battery_after_fork(bool child);
 
 // Serves the torch link from the first process. Status goes to and requests come from
 // kernel/torch.h.
+void read_wifi(int fd);  // read complete reports until this Android client disconnects
+bool serve_wifi(const char* path);
+void wifi_before_fork();
+void wifi_after_fork(bool child);
+
 bool serve_torch(const char* path);
 void torch_before_fork();
 void torch_after_fork(bool child);
