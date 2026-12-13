@@ -40,8 +40,7 @@ bool wait_for_report();
 // Publishes a new host Wi-Fi state from the wifi link thread, waking any watchers.
 void report(const Report& r);
 
-// Reads the current Wi-Fi state (falling back to a host IPv4 route probe when no
-// wifi link is connected).
+// Reads the latest Android report. Without a report, the radio is offline.
 void current(Report* out);
 
 // MAC address exposed on en0 (both IOKit IOMACAddress and NET_RT_IFLIST).

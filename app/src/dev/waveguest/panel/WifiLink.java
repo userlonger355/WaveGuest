@@ -79,10 +79,12 @@ final class WifiLink {
                 }
                 cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
                     @Override public void onAvailable(Network n) {
+                        if (n.equals(activeWifiNetwork)) return;
                         activeWifiNetwork = n;
                         activeCaps = null;
                         activeProps = null;
-                        publish();
+                        // Android 8+ follows this with onCapabilitiesChanged.
+                        // Wait for that transport before reporting a disconnection.
                     }
                     @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities caps) {
                         if (n.equals(activeWifiNetwork)) { activeCaps = caps; publish(); }

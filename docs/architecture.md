@@ -220,6 +220,13 @@ the app's network access:
 
 - Outbound access is enabled by default for every guest app and background service,
   including daemons started before an app is opened.
+- An NECP descriptor is readable while any client has an unread path result.
+  The process's epoll thread watches the panel's atomic replacement of `network-v4`
+  through inotify and checks the effective IPv4 route again, even while clients are
+  waiting. Its timer thread also checks every three seconds while clients exist,
+  as the file can outlive the panel. A change of route availability makes all
+  their results unread again. Duplicates surviving a fork share the client and
+  flow tables with the parent, along with the descriptor's readiness.
 - The optional `idroid-dns` daemon uses Android's resolver for IPv4 lookups. It answers
   `Network.framework` on `com.apple.dnssd.service`. For libc's `getaddrinfo`, it answers
   `mDNSResponder` on the guest's private UDP port `127.0.0.1:53`. It starts at boot so a

@@ -16,6 +16,7 @@
 #include "darwin.h"
 #include "identity.h"
 #include "ipc.h"
+#include "kevent.h"
 #include "loader.h"
 #include "log.h"
 #include "proc.h"
@@ -166,6 +167,8 @@ Sys fileport_makeport(int fd, uint64_t name_out) {
   if (!t) return Sys::fail(d::ENOMEM_);
   int keep = fcntl(fd, F_DUPFD_CLOEXEC, 2000);
   if (keep < 0) return Sys::fail(d::err(errno));
+  kevent::socket_duplicated(fd, keep);
+  necp_duplicated(fd, keep, true);
   uint32_t idx;
   {
     shm::Hold h(t->lock);
@@ -189,6 +192,10 @@ Sys fileport_makefd(uint32_t name) {
   int fd = -1;
   if (fp.host_pid == getpid()) {
     fd = fcntl(fp.fd, F_DUPFD, 0);
+    if (fd >= 0) {
+      kevent::socket_duplicated(fp.fd, fd);
+      necp_duplicated(fp.fd, fd);
+    }
   } else {
     int pfd = static_cast<int>(syscall(SYS_pidfd_open, fp.host_pid, 0));
     if (pfd >= 0) {
